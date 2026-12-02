@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -12,6 +14,7 @@ import 'package:choird/screens/main_screen.dart';
 import 'package:choird/services/auth_api.dart';
 import 'package:choird/services/auth_controller.dart';
 import 'package:choird/services/auth_token_store.dart';
+import 'package:choird/services/post_api.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -45,6 +48,11 @@ void main() {
 
     await tester.pumpWidget(
       ChoirdApp(
+        postApi: PostApi(
+          client: MockClient(
+            (request) async => http.Response(jsonEncode({'data': []}), 200),
+          ),
+        ),
         authController: AuthController(
           store: store,
           api: AuthApi(
@@ -95,7 +103,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Coming soon'), findsOneWidget);
+    expect(find.text('No posts yet.'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
 
     await tester.tap(find.byTooltip('Open menu').hitTestable());

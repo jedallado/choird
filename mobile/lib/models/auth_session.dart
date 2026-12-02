@@ -24,6 +24,10 @@ class AuthUser {
     }
   }
 
+  bool get canLead => role == 'admin' || role == 'manager';
+
+  bool get isAdmin => role == 'admin';
+
   factory AuthUser.fromJson(Map<String, dynamic> json) {
     return AuthUser(
       id: json['id'] as int,

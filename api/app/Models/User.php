@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\Models\PostCommentModelEnum;
+use App\Enums\Models\PostLikeModelEnum;
+use App\Enums\Models\PostModelEnum;
 use App\Enums\Models\SetModelEnum;
 use App\Enums\Models\SongModelEnum;
 use App\Enums\Models\UserModelEnum;
@@ -101,6 +104,18 @@ class User extends Authenticatable implements FilamentUser
         return $this->role === UserRole::ADMIN || $this->role === UserRole::MANAGER;
     }
 
+    public function canManagePost(Post $post): bool
+    {
+        return $this->canEditCatalog()
+            && (int) $post->getAttribute(PostModelEnum::createdByUserId()) === $this->id;
+    }
+
+    public function canDeletePostComment(PostComment $comment): bool
+    {
+        return $this->isAdmin()
+            || (int) $comment->getAttribute(PostCommentModelEnum::createdByUserId()) === $this->id;
+    }
+
     public function isLastAdmin(): bool
     {
         if (! $this->isAdmin()) {
@@ -126,5 +141,29 @@ class User extends Authenticatable implements FilamentUser
     public function songs(): HasMany
     {
         return $this->hasMany(Song::class, SongModelEnum::createdByUserId());
+    }
+
+    /**
+     * @return HasMany<Post, $this>
+     */
+    public function posts(): HasMany
+    {
+        return $this->hasMany(Post::class, PostModelEnum::createdByUserId());
+    }
+
+    /**
+     * @return HasMany<PostComment, $this>
+     */
+    public function postComments(): HasMany
+    {
+        return $this->hasMany(PostComment::class, PostCommentModelEnum::createdByUserId());
+    }
+
+    /**
+     * @return HasMany<PostLike, $this>
+     */
+    public function postLikes(): HasMany
+    {
+        return $this->hasMany(PostLike::class, PostLikeModelEnum::userId());
     }
 }

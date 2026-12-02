@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_screen.dart';
 import 'services/auth_controller.dart';
+import 'services/post_api.dart';
 import 'theme/app_theme.dart';
 
 void main() {
@@ -11,9 +12,10 @@ void main() {
 }
 
 class ChoirdApp extends StatefulWidget {
-  const ChoirdApp({super.key, this.authController});
+  const ChoirdApp({super.key, this.authController, this.postApi});
 
   final AuthController? authController;
+  final PostApi? postApi;
 
   @override
   State<ChoirdApp> createState() => _ChoirdAppState();
@@ -68,7 +70,7 @@ class _ChoirdAppState extends State<ChoirdApp> with WidgetsBindingObserver {
               return const LoginScreen();
             }
 
-            return const MainScreen();
+            return MainScreen(postApi: widget.postApi);
           },
         ),
       ),

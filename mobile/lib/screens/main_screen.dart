@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/post_api.dart';
 import '../theme/app_colors.dart';
 import 'posts/posts_screen.dart';
 import 'scheduled/scheduled_screen.dart';
@@ -9,7 +10,9 @@ import 'songs/song_list_screen.dart';
 enum AppMenuSection { home, posts, settings }
 
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
+  const MainScreen({super.key, this.postApi});
+
+  final PostApi? postApi;
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -66,7 +69,7 @@ class _MainScreenState extends State<MainScreen> {
             ),
           ),
           if (_section == AppMenuSection.posts)
-            PostsScreen(onOpenMenu: _openMenu),
+            PostsScreen(onOpenMenu: _openMenu, api: widget.postApi),
           if (_section == AppMenuSection.settings)
             SettingsScreen(onOpenMenu: _openMenu),
         ],

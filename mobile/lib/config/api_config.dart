@@ -35,4 +35,16 @@ class ApiConfig {
   static String songUrl(int id) => '$songsUrl/$id';
 
   static String get setsUrl => '$baseUrl/api/sets';
+
+  static String get postsUrl => '$baseUrl/api/posts';
+
+  static String postUrl(int id) => '$postsUrl/$id';
+
+  static String postCommentsUrl(int postId) => '${postUrl(postId)}/comments';
+
+  static String postCommentUrl(int postId, int commentId) {
+    return '${postCommentsUrl(postId)}/$commentId';
+  }
+
+  static String postLikeUrl(int postId) => '${postUrl(postId)}/like';
 }

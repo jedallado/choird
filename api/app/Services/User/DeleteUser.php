@@ -26,6 +26,14 @@ class DeleteUser
             return 'This user cannot be deleted while they still have set lists.';
         }
 
+        if ($user->posts()->exists()) {
+            return 'This user cannot be deleted while they still have posts.';
+        }
+
+        if ($user->postComments()->exists()) {
+            return 'This user cannot be deleted while they still have comments.';
+        }
+
         return null;
     }
 

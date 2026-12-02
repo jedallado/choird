@@ -2,9 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Models\PostCommentModelEnum;
+use App\Enums\Models\PostLikeModelEnum;
+use App\Enums\Models\PostModelEnum;
 use App\Enums\Models\SetModelEnum;
 use App\Enums\Models\SongModelEnum;
 use App\Enums\UserRole;
+use App\Models\Post;
+use App\Models\PostLike;
 use App\Models\Set;
 use App\Models\Song;
 use App\Models\User;
@@ -130,5 +135,66 @@ class UserManagementTest extends TestCase
             ->assertJsonValidationErrors(['user']);
 
         $this->assertModelExists($manager);
+    }
+
+    public function test_an_admin_cannot_delete_a_user_who_created_a_post(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $manager = User::factory()->manager()->create();
+
+        Post::create([
+            PostModelEnum::body() => 'Hello',
+            PostModelEnum::createdByUserId() => $manager->id,
+        ]);
+
+        $this->withBearer($admin->createToken('api')->plainTextToken)
+            ->deleteJson('/api/users/'.$manager->id)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['user']);
+
+        $this->assertModelExists($manager);
+    }
+
+    public function test_an_admin_cannot_delete_a_user_who_wrote_a_comment(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $member = User::factory()->create();
+        $post = Post::create([
+            PostModelEnum::body() => 'Hello',
+            PostModelEnum::createdByUserId() => $admin->id,
+        ]);
+        $post->comments()->create([
+            PostCommentModelEnum::body() => 'A note',
+            PostCommentModelEnum::createdByUserId() => $member->id,
+        ]);
+
+        $this->withBearer($admin->createToken('api')->plainTextToken)
+            ->deleteJson('/api/users/'.$member->id)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['user']);
+
+        $this->assertModelExists($member);
+    }
+
+    public function test_an_admin_can_delete_a_user_who_only_liked_a_post(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $member = User::factory()->create();
+        $post = Post::create([
+            PostModelEnum::body() => 'Hello',
+            PostModelEnum::createdByUserId() => $admin->id,
+        ]);
+        PostLike::create([
+            PostLikeModelEnum::postId() => $post->id,
+            PostLikeModelEnum::userId() => $member->id,
+        ]);
+
+        $this->withBearer($admin->createToken('api')->plainTextToken)
+            ->deleteJson('/api/users/'.$member->id)
+            ->assertNoContent();
+
+        $this->assertModelMissing($member);
+        $this->assertSame(0, PostLike::query()->count());
+        $this->assertModelExists($post);
     }
 }
