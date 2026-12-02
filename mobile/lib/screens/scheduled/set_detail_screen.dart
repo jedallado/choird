@@ -1,26 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../models/set_list.dart';
+import '../../utils/schedule_format.dart';
 import 'set_song_modal.dart';
 
 class SetDetailScreen extends StatelessWidget {
-  const SetDetailScreen({
-    super.key,
-    required this.setList,
-  });
+  const SetDetailScreen({super.key, required this.setList});
 
   final SetList setList;
-
-  String _formatScheduledFor(BuildContext context, DateTime scheduledFor) {
-    final localizations = MaterialLocalizations.of(context);
-    final local = scheduledFor.toLocal();
-    final date = localizations.formatMediumDate(local);
-    final time = localizations.formatTimeOfDay(
-      TimeOfDay.fromDateTime(local),
-    );
-
-    return '$date · $time';
-  }
 
   void _openSongModal(
     BuildContext context,
@@ -30,10 +17,8 @@ class SetDetailScreen extends StatelessWidget {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
-        builder: (context) => SetSongModal(
-          setSongs: songs,
-          initialIndex: index,
-        ),
+        builder: (context) =>
+            SetSongModal(setSongs: songs, initialIndex: index),
       ),
     );
   }
@@ -52,17 +37,12 @@ class SetDetailScreen extends StatelessWidget {
     return Column(
       children: [
         ListTile(
-          leading: CircleAvatar(
-            child: Text('${setSong.position}'),
-          ),
+          leading: CircleAvatar(child: Text('${setSong.position}')),
           title: Text(title),
           subtitle: artist == null || artist.isEmpty ? null : Text(artist),
           trailing: key == null || key.isEmpty
               ? null
-              : Chip(
-                  label: Text(key),
-                  visualDensity: VisualDensity.compact,
-                ),
+              : Chip(label: Text(key), visualDensity: VisualDensity.compact),
           onTap: () => _openSongModal(context, songs, index),
         ),
         const Divider(height: 1),
@@ -78,9 +58,7 @@ class SetDetailScreen extends StatelessWidget {
       ..sort((a, b) => a.position.compareTo(b.position));
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(setList.displayName),
-      ),
+      appBar: AppBar(title: Text(setList.displayName)),
       body: ListView(
         children: [
           Padding(
@@ -89,15 +67,12 @@ class SetDetailScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _formatScheduledFor(context, setList.scheduledFor),
+                  formatScheduledFor(context, setList.scheduledFor),
                   style: theme.textTheme.titleMedium,
                 ),
                 if (notes != null && notes.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  Text(
-                    notes,
-                    style: theme.textTheme.bodyMedium,
-                  ),
+                  Text(notes, style: theme.textTheme.bodyMedium),
                 ],
                 const SizedBox(height: 16),
                 Text(
@@ -112,9 +87,7 @@ class SetDetailScreen extends StatelessWidget {
           if (songs.isEmpty)
             const Padding(
               padding: EdgeInsets.all(24),
-              child: Center(
-                child: Text('No songs in this set.'),
-              ),
+              child: Center(child: Text('No songs in this set.')),
             )
           else
             for (var index = 0; index < songs.length; index++)

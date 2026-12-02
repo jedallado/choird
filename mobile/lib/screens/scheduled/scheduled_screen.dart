@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/set_list.dart';
 import '../../services/set_repository.dart';
+import '../../utils/schedule_format.dart';
 import '../../widgets/open_menu_button.dart';
 import 'set_detail_screen.dart';
 
@@ -109,15 +110,6 @@ class _ScheduledScreenState extends State<ScheduledScreen> {
     }
   }
 
-  String _formatScheduledFor(BuildContext context, DateTime scheduledFor) {
-    final localizations = MaterialLocalizations.of(context);
-    final local = scheduledFor.toLocal();
-    final date = localizations.formatMediumDate(local);
-    final time = localizations.formatTimeOfDay(TimeOfDay.fromDateTime(local));
-
-    return '$date · $time';
-  }
-
   String _formatLastSyncedAt(DateTime syncedAt) {
     final local = syncedAt.toLocal();
     final year = local.year.toString().padLeft(4, '0');
@@ -214,7 +206,7 @@ class _ScheduledScreenState extends State<ScheduledScreen> {
         return ListTile(
           title: Text(set.displayName),
           subtitle: Text(
-            '${_formatScheduledFor(context, set.scheduledFor)} · $songLabel',
+            '${formatScheduledFor(context, set.scheduledFor)} · $songLabel',
           ),
           onTap: () => _openSetDetail(set),
         );
