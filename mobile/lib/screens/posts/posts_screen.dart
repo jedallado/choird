@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../models/post.dart';
+import '../../services/app_link.dart';
+import '../../services/notification_api.dart';
+import '../../services/notification_badge.dart';
 import '../../services/post_api.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/open_menu_button.dart';
@@ -9,10 +14,17 @@ import 'post_detail_screen.dart';
 import 'post_widgets.dart';
 
 class PostsScreen extends StatefulWidget {
-  const PostsScreen({super.key, this.onOpenMenu, PostApi? api}) : _api = api;
+  const PostsScreen({
+    super.key,
+    this.onOpenMenu,
+    PostApi? api,
+    NotificationApi? notificationApi,
+  }) : _api = api,
+       _notificationApi = notificationApi;
 
   final VoidCallback? onOpenMenu;
   final PostApi? _api;
+  final NotificationApi? _notificationApi;
 
   @override
   State<PostsScreen> createState() => _PostsScreenState();
@@ -20,6 +32,8 @@ class PostsScreen extends StatefulWidget {
 
 class _PostsScreenState extends State<PostsScreen> {
   late final PostApi _api = widget._api ?? PostApi();
+  late final NotificationApi _notificationApi =
+      widget._notificationApi ?? NotificationApi();
   final TextEditingController _composer = TextEditingController();
 
   List<Post> _posts = [];
@@ -34,6 +48,22 @@ class _PostsScreenState extends State<PostsScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final pending = AppLinkScope.maybeOf(context)?.take();
+    if (pending == null) {
+      return;
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      _openFromLink(pending);
+    });
   }
 
   @override
@@ -178,6 +208,38 @@ class _PostsScreenState extends State<PostsScreen> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _openFromLink(PendingPostLink link) async {
+    final notificationId = link.notificationId;
+    if (notificationId != null) {
+      try {
+        await _notificationApi.markRead(notificationId);
+        if (mounted) {
+          unawaited(NotificationScope.read(context)?.refresh());
+        }
+      } catch (_) {
+        // Opening the post still continues when marking it read fails.
+      }
+    }
+
+    try {
+      final post = await _api.fetchPost(link.postId);
+      if (!mounted) {
+        return;
+      }
+      await _openPost(post);
+    } on PostApiException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      final message = error.statusCode == 404
+          ? 'This post is no longer available.'
+          : error.message;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   Future<void> _openPost(Post post) async {

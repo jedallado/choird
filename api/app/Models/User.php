@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Enums\Models\DeviceTokenModelEnum;
 use App\Enums\Models\PostCommentModelEnum;
 use App\Enums\Models\PostLikeModelEnum;
 use App\Enums\Models\PostModelEnum;
 use App\Enums\Models\SetModelEnum;
 use App\Enums\Models\SongModelEnum;
 use App\Enums\Models\UserModelEnum;
+use App\Enums\Models\UserNotificationModelEnum;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
@@ -165,5 +167,21 @@ class User extends Authenticatable implements FilamentUser
     public function postLikes(): HasMany
     {
         return $this->hasMany(PostLike::class, PostLikeModelEnum::userId());
+    }
+
+    /**
+     * @return HasMany<UserNotification, $this>
+     */
+    public function userNotifications(): HasMany
+    {
+        return $this->hasMany(UserNotification::class, UserNotificationModelEnum::userId());
+    }
+
+    /**
+     * @return HasMany<DeviceToken, $this>
+     */
+    public function deviceTokens(): HasMany
+    {
+        return $this->hasMany(DeviceToken::class, DeviceTokenModelEnum::userId());
     }
 }

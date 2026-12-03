@@ -47,4 +47,13 @@ class ApiConfig {
   }
 
   static String postLikeUrl(int postId) => '${postUrl(postId)}/like';
+
+  static String get notificationsUrl => '$baseUrl/api/notifications';
+
+  static String get notificationUnreadCountUrl =>
+      '$notificationsUrl/unread-count';
+
+  static String notificationReadUrl(int id) => '$notificationsUrl/$id/read';
+
+  static String get deviceTokensUrl => '$baseUrl/api/device-tokens';
 }

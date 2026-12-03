@@ -17,6 +17,9 @@ class AuthController extends ChangeNotifier {
   AuthSession? session;
   bool isReady = false;
 
+  /// Runs while the session is still on the phone, before it is cleared.
+  Future<void> Function()? beforeSignOut;
+
   Future<void> load() async {
     final stored = await _store.read();
     if (stored == null || stored.isExpired()) {
@@ -69,6 +72,11 @@ class AuthController extends ChangeNotifier {
 
   Future<void> signOut() async {
     final token = session?.token;
+    try {
+      await beforeSignOut?.call();
+    } catch (_) {
+      // The phone still signs out. Push registration is replaced next time.
+    }
     session = null;
     await _store.clear();
     notifyListeners();

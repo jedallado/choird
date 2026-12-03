@@ -6,9 +6,12 @@ use App\Enums\Models\PostCommentModelEnum;
 use App\Models\Post;
 use App\Models\PostComment;
 use App\Models\User;
+use App\Services\UserNotification\CreateCommentUserNotifications;
 
 class CreatePostComment
 {
+    public function __construct(private CreateCommentUserNotifications $createCommentUserNotifications) {}
+
     /**
      * @param  array<string, mixed>  $data
      */
@@ -18,7 +21,9 @@ class CreatePostComment
             PostCommentModelEnum::body() => $data[PostCommentModelEnum::body()],
             PostCommentModelEnum::createdByUserId() => $author->id,
         ]);
+        $comment->load('author');
+        $this->createCommentUserNotifications->handle($post, $comment, $author);
 
-        return $comment->load('author');
+        return $comment;
     }
 }

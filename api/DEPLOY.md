@@ -48,6 +48,7 @@ In the API service **Variables** tab, add:
 | `SESSION_DRIVER` | `database` |
 | `CACHE_STORE` | `database` |
 | `QUEUE_CONNECTION` | `database` |
+| `FIREBASE_CREDENTIALS` | Firebase service account JSON (the file contents, or a path inside the container). Leave unset until push is configured. The in-app list works without it. |
 | `MAIL_MAILER` | `smtp` (or another real mailer) |
 | `MAIL_HOST` | Your mail host |
 | `MAIL_PORT` | `587` |

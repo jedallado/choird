@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "809950352566",
+    "project_id": "choird-25e42",
+    "storage_bucket": "choird-25e42.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:809950352566:android:7aa13b87522836293cc217",
+        "android_client_info": {
+          "package_name": "org.jedapps.choird"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA-LKE8qL0cypyjW3mUtO6cZdUnw2G8ypY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,18 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../services/app_link.dart';
+import '../services/notification_api.dart';
+import '../services/notification_badge.dart';
 import '../services/post_api.dart';
 import '../theme/app_colors.dart';
+import 'notifications/notifications_screen.dart';
 import 'posts/posts_screen.dart';
 import 'scheduled/scheduled_screen.dart';
 import 'settings/settings_screen.dart';
 import 'songs/song_list_screen.dart';
 
-enum AppMenuSection { home, posts, settings }
+enum AppMenuSection { home, posts, notifications, settings }
 
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key, this.postApi});
+  const MainScreen({super.key, this.postApi, this.notificationApi});
 
   final PostApi? postApi;
+  final NotificationApi? notificationApi;
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -38,7 +45,29 @@ class _MainScreenState extends State<MainScreen> {
   ];
 
   void _openMenu() {
+    unawaited(NotificationScope.read(context)?.refresh());
     _scaffoldKey.currentState?.openDrawer();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final pending = AppLinkScope.maybeOf(context)?.pending;
+    if (pending == null || _section == AppMenuSection.posts) {
+      return;
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _section == AppMenuSection.posts) {
+        return;
+      }
+      if (AppLinkScope.maybeOf(context)?.pending == null) {
+        return;
+      }
+      setState(() {
+        _section = AppMenuSection.posts;
+      });
+    });
   }
 
   void _selectSection(AppMenuSection section) {
@@ -69,7 +98,16 @@ class _MainScreenState extends State<MainScreen> {
             ),
           ),
           if (_section == AppMenuSection.posts)
-            PostsScreen(onOpenMenu: _openMenu, api: widget.postApi),
+            PostsScreen(
+              onOpenMenu: _openMenu,
+              api: widget.postApi,
+              notificationApi: widget.notificationApi,
+            ),
+          if (_section == AppMenuSection.notifications)
+            NotificationsScreen(
+              onOpenMenu: _openMenu,
+              api: widget.notificationApi,
+            ),
           if (_section == AppMenuSection.settings)
             SettingsScreen(onOpenMenu: _openMenu),
         ],
@@ -130,6 +168,11 @@ class _AppDrawer extends StatelessWidget {
           icon: Icon(Icons.article_outlined),
           selectedIcon: Icon(Icons.article),
           label: Text('Posts'),
+        ),
+        const NavigationDrawerDestination(
+          icon: Icon(Icons.notifications_outlined),
+          selectedIcon: Icon(Icons.notifications),
+          label: Text('Notifications'),
         ),
         const NavigationDrawerDestination(
           icon: Icon(Icons.settings_outlined),
