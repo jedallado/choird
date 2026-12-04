@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:choird/database/app_database.dart';
@@ -183,6 +184,69 @@ void main() {
 
     expect(find.text('This set is no longer available.'), findsOneWidget);
   });
+
+  testWidgets(
+    'a set notification shows it is opening while the download runs',
+    (tester) async {
+      final database = AppDatabase.memory();
+      addTearDown(database.close);
+      final download = Completer<void>();
+      final link = AppLink();
+
+      await tester.pumpWidget(
+        AppLinkScope(
+          link: link,
+          child: MaterialApp(
+            home: ScheduledScreen(
+              repository: SetRepository(
+                api: SetApi(
+                  client: MockClient((request) async {
+                    await download.future;
+                    return http.Response(
+                      jsonEncode({
+                        'data': [
+                          {
+                            'id': 1,
+                            'name': 'December 6 Sunday (1st Mass)',
+                            'scheduledFor': '2026-12-06T06:30:00.000000Z',
+                            'createdByUserId': 1,
+                            'notes': null,
+                            'setSongs': [],
+                            'createdAt': '2026-01-01T00:00:00.000000Z',
+                            'updatedAt': '2026-01-02T00:00:00.000000Z',
+                          },
+                        ],
+                      }),
+                      200,
+                    );
+                  }),
+                ),
+                localStore: SetLocalStore(database),
+                songApi: SongApi(
+                  client: MockClient((request) async => http.Response('', 500)),
+                ),
+                songLocalStore: SongLocalStore(database),
+              ),
+              notificationApi: QuietNotificationApi(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+    link.open(const PendingSetLink(setId: 1, notificationId: 7));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Opening set list…'), findsOneWidget);
+
+      download.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Opening set list…'), findsNothing);
+      expect(find.text('December 6 Sunday (1st Mass)'), findsWidgets);
+    },
+  );
 }
 
 SetRepository _repository(AppDatabase database) {

@@ -40,6 +40,7 @@ class _ScheduledScreenState extends State<ScheduledScreen> {
   int _loadGeneration = 0;
   bool _isLoading = true;
   bool _isSyncing = false;
+  bool _isOpeningSet = false;
   String? _loadError;
 
   @override
@@ -113,58 +114,70 @@ class _ScheduledScreenState extends State<ScheduledScreen> {
 
   Future<void> _openFromLink(PendingSetLink link) async {
     final generation = ++_loadGeneration;
-    final notificationId = link.notificationId;
-    if (notificationId != null) {
-      try {
-        await _notificationApi.markRead(notificationId);
-        if (mounted) {
-          unawaited(NotificationScope.read(context)?.refresh());
-        }
-      } catch (_) {
-        // Opening the set still continues when marking it read fails.
-      }
-    }
-
-    List<SetList> sets;
-    DateTime? lastSyncedAt = _lastSyncedAt;
-    try {
-      sets = await _repository.syncSets();
-      lastSyncedAt = await _repository.getLastSyncedAt();
-    } catch (_) {
-      try {
-        sets = await _repository.getLocalSets();
-      } catch (_) {
-        sets = _sets;
-      }
-    }
-
-    if (!mounted || generation != _loadGeneration) {
-      return;
-    }
-
     setState(() {
-      _sets = sets;
-      _lastSyncedAt = lastSyncedAt;
-      _isLoading = false;
-      _loadError = null;
+      _isOpeningSet = true;
     });
 
-    SetList? set;
-    for (final item in sets) {
-      if (item.id == link.setId) {
-        set = item;
-        break;
+    try {
+      final notificationId = link.notificationId;
+      if (notificationId != null) {
+        try {
+          await _notificationApi.markRead(notificationId);
+          if (mounted) {
+            unawaited(NotificationScope.read(context)?.refresh());
+          }
+        } catch (_) {
+          // Opening the set still continues when marking it read fails.
+        }
+      }
+
+      List<SetList> sets;
+      DateTime? lastSyncedAt = _lastSyncedAt;
+      try {
+        sets = await _repository.syncSets();
+        lastSyncedAt = await _repository.getLastSyncedAt();
+      } catch (_) {
+        try {
+          sets = await _repository.getLocalSets();
+        } catch (_) {
+          sets = _sets;
+        }
+      }
+
+      if (!mounted || generation != _loadGeneration) {
+        return;
+      }
+
+      setState(() {
+        _sets = sets;
+        _lastSyncedAt = lastSyncedAt;
+        _isLoading = false;
+        _loadError = null;
+      });
+
+      SetList? set;
+      for (final item in sets) {
+        if (item.id == link.setId) {
+          set = item;
+          break;
+        }
+      }
+
+      if (set == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('This set is no longer available.')),
+        );
+        return;
+      }
+
+      _openSetDetail(set);
+    } finally {
+      if (mounted && generation == _loadGeneration) {
+        setState(() {
+          _isOpeningSet = false;
+        });
       }
     }
-
-    if (set == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('This set is no longer available.')),
-      );
-      return;
-    }
-
-    _openSetDetail(set);
   }
 
   Future<void> _syncSets() async {
@@ -345,26 +358,59 @@ class _ScheduledScreenState extends State<ScheduledScreen> {
             ),
         ],
       ),
-      body: Column(
+      body: Stack(
         children: [
-          if (_lastSyncedAt != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Last synced: ${_formatLastSyncedAt(_lastSyncedAt!)}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.onSurface.withValues(alpha: 0.7),
+          Column(
+            children: [
+              if (_lastSyncedAt != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Last synced: ${_formatLastSyncedAt(_lastSyncedAt!)}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _syncSets,
+                  child: _buildBody(),
+                ),
+              ),
+            ],
+          ),
+          if (_isOpeningSet)
+            const Positioned.fill(
+              child: AbsorbPointer(
+                child: ColoredBox(
+                  color: Color(0x66000000),
+                  child: Center(
+                    child: Card(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 20,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CircularProgressIndicator(),
+                            SizedBox(height: 16),
+                            Text('Opening set list…'),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-          Expanded(
-            child: RefreshIndicator(onRefresh: _syncSets, child: _buildBody()),
-          ),
         ],
       ),
     );

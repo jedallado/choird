@@ -72,6 +72,11 @@ class PushNotifications {
           >();
       await android?.createNotificationChannel(_postsChannel);
       await android?.createNotificationChannel(_setsChannel);
+      await _local
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >()
+          ?.requestPermissions(alert: true, badge: true, sound: true);
 
       await FirebaseMessaging.instance.requestPermission(
         alert: true,
@@ -80,18 +85,16 @@ class PushNotifications {
       );
       await FirebaseMessaging.instance
           .setForegroundNotificationPresentationOptions(
-            alert: true,
+            alert: false,
             badge: true,
-            sound: true,
+            sound: false,
           );
 
       FirebaseMessaging.onMessage.listen((message) async {
         if (generation != _generation) {
           return;
         }
-        if (Platform.isAndroid) {
-          await _showForeground(message);
-        }
+        await _showForeground(message);
         await onReceived();
       });
       FirebaseMessaging.onMessageOpenedApp.listen(_openFromMessage);
@@ -186,6 +189,12 @@ class PushNotifications {
           channelDescription: channel.description,
           importance: Importance.high,
           priority: Priority.high,
+        ),
+        iOS: const DarwinNotificationDetails(
+          presentAlert: true,
+          presentBanner: true,
+          presentList: true,
+          presentSound: true,
         ),
       ),
       payload: _payload(destination),

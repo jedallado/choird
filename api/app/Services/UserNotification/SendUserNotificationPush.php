@@ -83,6 +83,8 @@ class SendUserNotificationPush
         $setId = $notification->getAttribute(UserNotificationModelEnum::setId());
         $isSet = $typeValue === NotificationType::SET_CREATED->value
             || $typeValue === NotificationType::SET_UPDATED->value;
+        $title = (string) $notification->getAttribute(UserNotificationModelEnum::actorName());
+        $body = $this->body($typeValue, $snippet);
 
         $response = Http::timeout(10)
             ->withToken($accessToken)
@@ -90,8 +92,8 @@ class SendUserNotificationPush
                 'message' => [
                     'token' => $token,
                     'notification' => [
-                        'title' => (string) $notification->getAttribute(UserNotificationModelEnum::actorName()),
-                        'body' => $this->body($typeValue, $snippet),
+                        'title' => $title,
+                        'body' => $body,
                     ],
                     'data' => [
                         'postId' => $postId === null ? '' : (string) $postId,
@@ -107,8 +109,16 @@ class SendUserNotificationPush
                         ],
                     ],
                     'apns' => [
+                        'headers' => [
+                            'apns-push-type' => 'alert',
+                            'apns-priority' => '10',
+                        ],
                         'payload' => [
                             'aps' => [
+                                'alert' => [
+                                    'title' => $title,
+                                    'body' => $body,
+                                ],
                                 'badge' => $unreadCount,
                                 'sound' => 'default',
                             ],
