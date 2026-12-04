@@ -73,14 +73,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   void _open(AppNotification item) {
+    final link = AppLinkScope.read(context);
+    if (item.isSet) {
+      final setId = item.setId;
+      if (setId == null) {
+        return;
+      }
+      link?.open(PendingSetLink(setId: setId, notificationId: item.id));
+      return;
+    }
+
     final postId = item.postId;
     if (postId == null) {
       return;
     }
 
-    AppLinkScope.read(
-      context,
-    )?.open(PendingPostLink(postId: postId, notificationId: item.id));
+    link?.open(PendingPostLink(postId: postId, notificationId: item.id));
   }
 
   @override
@@ -210,9 +218,7 @@ class _NotificationCard extends StatelessWidget {
                     Text(item.actionLabel, style: timeStyle),
                     const SizedBox(height: 8),
                     Text(
-                      available
-                          ? item.snippet
-                          : 'This post is no longer available.',
+                      available ? item.snippet : item.unavailableLabel,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),

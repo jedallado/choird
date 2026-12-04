@@ -29,6 +29,7 @@ class UserNotificationResource extends JsonResource
                     : $this->getAttribute(UserNotificationModelEnum::actorName()),
             ],
             'postId' => $this->getAttribute(UserNotificationModelEnum::postId()),
+            'setId' => $this->getAttribute(UserNotificationModelEnum::setId()),
             'snippet' => $this->getAttribute(UserNotificationModelEnum::snippet()),
             'read' => $this->getAttribute(UserNotificationModelEnum::readAt()) !== null,
             'createdAt' => $this->getAttribute(UserNotificationModelEnum::createdAt()),

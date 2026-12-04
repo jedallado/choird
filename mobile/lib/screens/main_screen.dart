@@ -53,22 +53,45 @@ class _MainScreenState extends State<MainScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final pending = AppLinkScope.maybeOf(context)?.pending;
-    if (pending == null || _section == AppMenuSection.posts) {
+    if (pending is PendingPostLink) {
+      if (_section == AppMenuSection.posts) {
+        return;
+      }
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _section == AppMenuSection.posts) {
+          return;
+        }
+        if (AppLinkScope.maybeOf(context)?.pending is! PendingPostLink) {
+          return;
+        }
+        setState(() {
+          _section = AppMenuSection.posts;
+        });
+      });
+      return;
+    }
+
+    if (pending is! PendingSetLink || _showingSetLists) {
       return;
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _section == AppMenuSection.posts) {
+      if (!mounted || _showingSetLists) {
         return;
       }
-      if (AppLinkScope.maybeOf(context)?.pending == null) {
+      if (AppLinkScope.maybeOf(context)?.pending is! PendingSetLink) {
         return;
       }
       setState(() {
-        _section = AppMenuSection.posts;
+        _section = AppMenuSection.home;
+        _tabIndex = 1;
       });
     });
   }
+
+  bool get _showingSetLists =>
+      _section == AppMenuSection.home && _tabIndex == 1;
 
   void _selectSection(AppMenuSection section) {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -93,7 +116,11 @@ class _MainScreenState extends State<MainScreen> {
               index: _tabIndex,
               children: [
                 SongListScreen(onOpenMenu: _openMenu),
-                ScheduledScreen(onOpenMenu: _openMenu),
+                ScheduledScreen(
+                  onOpenMenu: _openMenu,
+                  listenForLinks: showHome && _tabIndex == 1,
+                  notificationApi: widget.notificationApi,
+                ),
               ],
             ),
           ),

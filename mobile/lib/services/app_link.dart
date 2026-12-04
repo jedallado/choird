@@ -1,21 +1,32 @@
 import 'package:flutter/material.dart';
 
-class PendingPostLink {
-  const PendingPostLink({required this.postId, this.notificationId});
+sealed class AppDestination {
+  const AppDestination({this.notificationId});
 
-  final int postId;
   final int? notificationId;
 }
 
-class AppLink extends ChangeNotifier {
-  PendingPostLink? pending;
+class PendingPostLink extends AppDestination {
+  const PendingPostLink({required this.postId, super.notificationId});
 
-  void open(PendingPostLink link) {
+  final int postId;
+}
+
+class PendingSetLink extends AppDestination {
+  const PendingSetLink({required this.setId, super.notificationId});
+
+  final int setId;
+}
+
+class AppLink extends ChangeNotifier {
+  AppDestination? pending;
+
+  void open(AppDestination link) {
     pending = link;
     notifyListeners();
   }
 
-  PendingPostLink? take() {
+  AppDestination? take() {
     final current = pending;
     pending = null;
     return current;

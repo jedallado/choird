@@ -80,6 +80,9 @@ class SendUserNotificationPush
         $typeValue = $type instanceof NotificationType ? $type->value : (string) $type;
         $snippet = (string) $notification->getAttribute(UserNotificationModelEnum::snippet());
         $postId = $notification->getAttribute(UserNotificationModelEnum::postId());
+        $setId = $notification->getAttribute(UserNotificationModelEnum::setId());
+        $isSet = $typeValue === NotificationType::SET_CREATED->value
+            || $typeValue === NotificationType::SET_UPDATED->value;
 
         $response = Http::timeout(10)
             ->withToken($accessToken)
@@ -88,19 +91,18 @@ class SendUserNotificationPush
                     'token' => $token,
                     'notification' => [
                         'title' => (string) $notification->getAttribute(UserNotificationModelEnum::actorName()),
-                        'body' => $typeValue === NotificationType::POST->value
-                            ? 'Posted: '.$snippet
-                            : $snippet,
+                        'body' => $this->body($typeValue, $snippet),
                     ],
                     'data' => [
                         'postId' => $postId === null ? '' : (string) $postId,
+                        'setId' => $setId === null ? '' : (string) $setId,
                         'notificationId' => (string) $notification->id,
                         'type' => $typeValue,
                     ],
                     'android' => [
                         'priority' => 'HIGH',
                         'notification' => [
-                            'channel_id' => 'posts',
+                            'channel_id' => $isSet ? 'sets' : 'posts',
                             'notification_count' => $unreadCount,
                         ],
                     ],
@@ -129,6 +131,16 @@ class SendUserNotificationPush
             'notification' => $notification->id,
             'status' => $response->status(),
         ]);
+    }
+
+    private function body(string $typeValue, string $snippet): string
+    {
+        return match ($typeValue) {
+            NotificationType::POST->value => 'Posted: '.$snippet,
+            NotificationType::SET_CREATED->value => 'Created a set: '.$snippet,
+            NotificationType::SET_UPDATED->value => 'Updated a set: '.$snippet,
+            default => $snippet,
+        };
     }
 
     /**

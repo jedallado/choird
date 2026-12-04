@@ -1,17 +1,30 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../models/set_list.dart';
+import '../../services/app_link.dart';
+import '../../services/notification_api.dart';
+import '../../services/notification_badge.dart';
 import '../../services/set_repository.dart';
 import '../../utils/schedule_format.dart';
 import '../../widgets/open_menu_button.dart';
 import 'set_detail_screen.dart';
 
 class ScheduledScreen extends StatefulWidget {
-  const ScheduledScreen({super.key, this.onOpenMenu, SetRepository? repository})
-    : _repository = repository;
+  const ScheduledScreen({
+    super.key,
+    this.onOpenMenu,
+    this.listenForLinks = true,
+    SetRepository? repository,
+    NotificationApi? notificationApi,
+  }) : _repository = repository,
+       _notificationApi = notificationApi;
 
   final VoidCallback? onOpenMenu;
+  final bool listenForLinks;
   final SetRepository? _repository;
+  final NotificationApi? _notificationApi;
 
   @override
   State<ScheduledScreen> createState() => _ScheduledScreenState();
@@ -19,9 +32,12 @@ class ScheduledScreen extends StatefulWidget {
 
 class _ScheduledScreenState extends State<ScheduledScreen> {
   late final SetRepository _repository = widget._repository ?? SetRepository();
+  late final NotificationApi _notificationApi =
+      widget._notificationApi ?? NotificationApi();
 
   List<SetList> _sets = [];
   DateTime? _lastSyncedAt;
+  int _loadGeneration = 0;
   bool _isLoading = true;
   bool _isSyncing = false;
   String? _loadError;
@@ -32,7 +48,40 @@ class _ScheduledScreenState extends State<ScheduledScreen> {
     _loadLocalSets();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _consumeSetLink();
+  }
+
+  @override
+  void didUpdateWidget(ScheduledScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _consumeSetLink();
+  }
+
+  void _consumeSetLink() {
+    final scope = AppLinkScope.maybeOf(context);
+    if (!widget.listenForLinks) {
+      return;
+    }
+
+    final pending = scope?.pending;
+    if (pending is! PendingSetLink) {
+      return;
+    }
+    scope?.take();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      _openFromLink(pending);
+    });
+  }
+
   Future<void> _loadLocalSets() async {
+    final generation = ++_loadGeneration;
     setState(() {
       _isLoading = true;
       _loadError = null;
@@ -41,7 +90,7 @@ class _ScheduledScreenState extends State<ScheduledScreen> {
     try {
       final sets = await _repository.getLocalSets();
       final lastSyncedAt = await _repository.getLastSyncedAt();
-      if (!mounted) {
+      if (!mounted || generation != _loadGeneration) {
         return;
       }
 
@@ -51,7 +100,7 @@ class _ScheduledScreenState extends State<ScheduledScreen> {
         _isLoading = false;
       });
     } catch (error) {
-      if (!mounted) {
+      if (!mounted || generation != _loadGeneration) {
         return;
       }
 
@@ -60,6 +109,62 @@ class _ScheduledScreenState extends State<ScheduledScreen> {
         _isLoading = false;
       });
     }
+  }
+
+  Future<void> _openFromLink(PendingSetLink link) async {
+    final generation = ++_loadGeneration;
+    final notificationId = link.notificationId;
+    if (notificationId != null) {
+      try {
+        await _notificationApi.markRead(notificationId);
+        if (mounted) {
+          unawaited(NotificationScope.read(context)?.refresh());
+        }
+      } catch (_) {
+        // Opening the set still continues when marking it read fails.
+      }
+    }
+
+    List<SetList> sets;
+    DateTime? lastSyncedAt = _lastSyncedAt;
+    try {
+      sets = await _repository.syncSets();
+      lastSyncedAt = await _repository.getLastSyncedAt();
+    } catch (_) {
+      try {
+        sets = await _repository.getLocalSets();
+      } catch (_) {
+        sets = _sets;
+      }
+    }
+
+    if (!mounted || generation != _loadGeneration) {
+      return;
+    }
+
+    setState(() {
+      _sets = sets;
+      _lastSyncedAt = lastSyncedAt;
+      _isLoading = false;
+      _loadError = null;
+    });
+
+    SetList? set;
+    for (final item in sets) {
+      if (item.id == link.setId) {
+        set = item;
+        break;
+      }
+    }
+
+    if (set == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This set is no longer available.')),
+      );
+      return;
+    }
+
+    _openSetDetail(set);
   }
 
   Future<void> _syncSets() async {

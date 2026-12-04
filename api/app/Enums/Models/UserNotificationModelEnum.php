@@ -9,12 +9,14 @@ enum UserNotificationModelEnum: string
     case ACTOR_USER_ID = 'actor_user_id';
     case ACTOR_NAME = 'actor_name';
     case POST_ID = 'post_id';
+    case SET_ID = 'set_id';
     case TYPE = 'type';
     case SNIPPET = 'snippet';
     case READ_AT = 'read_at';
     case CREATED_AT = 'created_at';
     case UPDATED_AT = 'updated_at';
     case CLIENT_POST_ID = 'postId';
+    case CLIENT_SET_ID = 'setId';
     case CLIENT_CREATED_AT = 'createdAt';
 
     public const LIST_LIMIT = 50;
@@ -44,6 +46,11 @@ enum UserNotificationModelEnum: string
     public static function postId(): string
     {
         return self::POST_ID->value;
+    }
+
+    public static function setId(): string
+    {
+        return self::SET_ID->value;
     }
 
     public static function type(): string
@@ -81,6 +88,7 @@ enum UserNotificationModelEnum: string
             self::actorUserId(),
             self::actorName(),
             self::postId(),
+            self::setId(),
             self::type(),
             self::snippet(),
             self::readAt(),

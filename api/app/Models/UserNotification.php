@@ -52,4 +52,12 @@ class UserNotification extends BaseModel
     {
         return $this->belongsTo(Post::class, UserNotificationModelEnum::postId());
     }
+
+    /**
+     * @return BelongsTo<Set, $this>
+     */
+    public function set(): BelongsTo
+    {
+        return $this->belongsTo(Set::class, UserNotificationModelEnum::setId());
+    }
 }

@@ -40,6 +40,23 @@ void main() {
                   jsonEncode({
                     'data': [
                       _notificationJson(
+                        id: 3,
+                        type: 'set_created',
+                        name: 'Lin',
+                        setId: 4,
+                        postId: null,
+                        snippet: 'Sunday Worship',
+                        createdAt: '2026-12-02T13:00:00.000000Z',
+                      ),
+                      _notificationJson(
+                        id: 4,
+                        type: 'set_updated',
+                        name: 'Nia',
+                        postId: null,
+                        snippet: 'Old set',
+                        createdAt: '2026-12-02T12:30:00.000000Z',
+                      ),
+                      _notificationJson(
                         id: 2,
                         type: 'comment',
                         name: 'Grace Hopper',
@@ -73,17 +90,36 @@ void main() {
     expect(find.text('Ada Lovelace'), findsOneWidget);
     expect(find.text('posted'), findsOneWidget);
     expect(find.text('This post is no longer available.'), findsOneWidget);
+    expect(find.text('Lin'), findsOneWidget);
+    expect(find.text('created a set'), findsOneWidget);
+    expect(find.text('Sunday Worship'), findsOneWidget);
+    expect(find.text('Nia'), findsOneWidget);
+    expect(find.text('updated a set'), findsOneWidget);
+    expect(find.text('This set is no longer available.'), findsOneWidget);
     expect(find.byKey(const Key('notification-unread-2')), findsOneWidget);
-    expect(find.byIcon(Icons.person), findsNWidgets(2));
+    expect(find.byIcon(Icons.person), findsNWidgets(4));
 
     await tester.tap(find.byKey(const Key('notification-card-1')));
     await tester.pumpAndSettle();
     expect(link.pending, isNull);
 
+    await tester.tap(find.byKey(const Key('notification-card-4')));
+    await tester.pumpAndSettle();
+    expect(link.pending, isNull);
+
     await tester.tap(find.byKey(const Key('notification-card-2')));
     await tester.pumpAndSettle();
-    expect(link.pending?.postId, 9);
-    expect(link.pending?.notificationId, 2);
+    final postLink = link.pending;
+    expect(postLink, isA<PendingPostLink>());
+    expect((postLink as PendingPostLink).postId, 9);
+    expect(postLink.notificationId, 2);
+
+    await tester.tap(find.byKey(const Key('notification-card-3')));
+    await tester.pumpAndSettle();
+    final setLink = link.pending;
+    expect(setLink, isA<PendingSetLink>());
+    expect((setLink as PendingSetLink).setId, 4);
+    expect(setLink.notificationId, 3);
   });
 
   testWidgets('the menu button shows the unread count', (tester) async {
@@ -204,6 +240,7 @@ Map<String, dynamic> _notificationJson({
   required String snippet,
   required String createdAt,
   int? postId = 9,
+  int? setId,
   bool read = false,
 }) {
   return {
@@ -211,6 +248,7 @@ Map<String, dynamic> _notificationJson({
     'type': type,
     'actor': {'id': 4, 'name': name},
     'postId': postId,
+    'setId': setId,
     'snippet': snippet,
     'read': read,
     'createdAt': createdAt,

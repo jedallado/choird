@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:choird/database/app_database.dart';
 import 'package:choird/models/set_list.dart';
 import 'package:choird/screens/scheduled/scheduled_screen.dart';
 import 'package:choird/screens/scheduled/set_detail_screen.dart';
+import 'package:choird/services/app_link.dart';
+import 'package:choird/services/notification_api.dart';
 import 'package:choird/services/set_api.dart';
 import 'package:choird/services/set_local_store.dart';
 import 'package:choird/services/set_repository.dart';
@@ -107,4 +111,87 @@ void main() {
     expect(find.text('Sun, Dec 6 · 8:00 PM'), findsOneWidget);
     expect(find.textContaining('Dec 7'), findsNothing);
   });
+
+  testWidgets('a set notification opens the saved set and marks it read', (
+    tester,
+  ) async {
+    final database = AppDatabase.memory();
+    addTearDown(database.close);
+    await SetLocalStore(database).replaceAll([
+      setList(
+        id: 1,
+        name: 'December 6 Sunday (1st Mass)',
+        scheduledFor: DateTime.parse('2026-12-06T06:30:00.000000Z'),
+      ),
+    ]);
+
+    var markedRead = false;
+    final link = AppLink();
+    await tester.pumpWidget(
+      AppLinkScope(
+        link: link,
+        child: MaterialApp(
+          home: ScheduledScreen(
+            repository: _repository(database),
+            notificationApi: NotificationApi(
+              client: MockClient((request) async {
+                markedRead = request.method == 'POST';
+                return http.Response(
+                  jsonEncode({
+                    'data': {'id': 7, 'read': true},
+                  }),
+                  200,
+                );
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    link.open(const PendingSetLink(setId: 1, notificationId: 7));
+    await tester.pumpAndSettle();
+
+    expect(markedRead, isTrue);
+    expect(find.text('December 6 Sunday (1st Mass)'), findsWidgets);
+    expect(find.text('Sun, Dec 6 · 6:30 AM'), findsOneWidget);
+  });
+
+  testWidgets('a missing set notification says it is no longer available', (
+    tester,
+  ) async {
+    final database = AppDatabase.memory();
+    addTearDown(database.close);
+    final link = AppLink();
+
+    await tester.pumpWidget(
+      AppLinkScope(
+        link: link,
+        child: MaterialApp(
+          home: ScheduledScreen(
+            repository: _repository(database),
+            notificationApi: QuietNotificationApi(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    link.open(const PendingSetLink(setId: 99, notificationId: 8));
+    await tester.pumpAndSettle();
+
+    expect(find.text('This set is no longer available.'), findsOneWidget);
+  });
+}
+
+SetRepository _repository(AppDatabase database) {
+  return SetRepository(
+    api: SetApi(client: MockClient((request) async => http.Response('', 500))),
+    localStore: SetLocalStore(database),
+    songApi: SongApi(
+      client: MockClient((request) async => http.Response('', 500)),
+    ),
+    songLocalStore: SongLocalStore(database),
+  );
 }

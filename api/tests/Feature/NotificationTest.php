@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Enums\Models\DeviceTokenModelEnum;
 use App\Enums\Models\PostModelEnum;
+use App\Enums\Models\SetModelEnum;
+use App\Enums\Models\SongModelEnum;
 use App\Enums\Models\UserModelEnum;
 use App\Enums\Models\UserNotificationModelEnum;
 use App\Enums\NotificationType;
 use App\Models\DeviceToken;
 use App\Models\Post;
+use App\Models\Song;
 use App\Models\User;
 use App\Models\UserNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -304,5 +307,92 @@ class NotificationTest extends TestCase
 
         $this->assertSame(140, mb_strlen((string) $snippet));
         $this->assertStringEndsWith('…', (string) $snippet);
+    }
+
+    public function test_creating_or_updating_a_set_notifies_everyone_except_the_editor(): void
+    {
+        $editor = User::factory()->manager()->create([
+            UserModelEnum::firstName() => 'Ada',
+            UserModelEnum::lastName() => 'Lovelace',
+        ]);
+        $member = User::factory()->create();
+        $manager = User::factory()->manager()->create();
+        $admin = User::factory()->admin()->create();
+        $song = Song::create([
+            SongModelEnum::title() => 'Amazing Grace',
+            SongModelEnum::content() => '[G]Amazing grace',
+            SongModelEnum::createdByUserId() => $editor->id,
+        ]);
+
+        $created = $this->withBearer($editor->createToken('api')->plainTextToken)
+            ->postJson('/api/sets', [
+                'name' => 'Sunday Worship',
+                'scheduledFor' => '2026-12-06T06:30:00Z',
+                'createdByUserId' => $editor->id,
+                'setSongs' => [
+                    ['songId' => $song->id, 'position' => 1],
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Sunday Worship');
+
+        $setId = $created->json('data.id');
+
+        $this->assertDatabaseCount(UserNotificationModelEnum::tableName(), 3);
+        $this->assertDatabaseMissing(UserNotificationModelEnum::tableName(), [
+            UserNotificationModelEnum::userId() => $editor->id,
+        ]);
+
+        foreach ([$member, $manager, $admin] as $recipient) {
+            $this->assertDatabaseHas(UserNotificationModelEnum::tableName(), [
+                UserNotificationModelEnum::userId() => $recipient->id,
+                UserNotificationModelEnum::actorUserId() => $editor->id,
+                UserNotificationModelEnum::actorName() => 'Ada Lovelace',
+                UserNotificationModelEnum::setId() => $setId,
+                UserNotificationModelEnum::type() => NotificationType::SET_CREATED->value,
+                UserNotificationModelEnum::snippet() => 'Sunday Worship',
+            ]);
+        }
+
+        $this->withBearer($member->createToken('api')->plainTextToken)
+            ->getJson('/api/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.0.type', NotificationType::SET_CREATED->value)
+            ->assertJsonPath('data.0.setId', $setId)
+            ->assertJsonPath('data.0.postId', null)
+            ->assertJsonPath('data.0.snippet', 'Sunday Worship')
+            ->assertJsonPath('data.0.actor.name', 'Ada Lovelace');
+
+        $this->withBearer($editor->createToken('api')->plainTextToken)
+            ->putJson('/api/sets/'.$setId, [
+                'name' => 'Sunday Worship',
+                'notes' => 'Bring folders.',
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseCount(UserNotificationModelEnum::tableName(), 6);
+        $this->assertDatabaseHas(UserNotificationModelEnum::tableName(), [
+            UserNotificationModelEnum::userId() => $member->id,
+            UserNotificationModelEnum::setId() => $setId,
+            UserNotificationModelEnum::type() => NotificationType::SET_UPDATED->value,
+            UserNotificationModelEnum::snippet() => 'Sunday Worship',
+        ]);
+        $this->assertDatabaseMissing(UserNotificationModelEnum::tableName(), [
+            UserNotificationModelEnum::userId() => $editor->id,
+            UserNotificationModelEnum::type() => NotificationType::SET_UPDATED->value,
+        ]);
+
+        $this->withBearer($editor->createToken('api')->plainTextToken)
+            ->deleteJson('/api/sets/'.$setId)
+            ->assertNoContent();
+
+        $this->assertDatabaseHas(UserNotificationModelEnum::tableName(), [
+            UserNotificationModelEnum::userId() => $member->id,
+            UserNotificationModelEnum::type() => NotificationType::SET_CREATED->value,
+            UserNotificationModelEnum::setId() => null,
+        ]);
+        $this->assertDatabaseMissing(SetModelEnum::tableName(), [
+            'id' => $setId,
+        ]);
     }
 }

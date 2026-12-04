@@ -53,10 +53,12 @@ class _PostsScreenState extends State<PostsScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final pending = AppLinkScope.maybeOf(context)?.take();
-    if (pending == null) {
+    final scope = AppLinkScope.maybeOf(context);
+    final pending = scope?.pending;
+    if (pending is! PendingPostLink) {
       return;
     }
+    scope?.take();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {

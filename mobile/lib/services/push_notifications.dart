@@ -26,7 +26,7 @@ class PushNotifications {
   }) : _api = api;
 
   final NotificationApi _api;
-  final void Function(PendingPostLink link) onOpen;
+  final void Function(AppDestination link) onOpen;
   final Future<void> Function() onReceived;
 
   final FlutterLocalNotificationsPlugin _local =
@@ -66,11 +66,12 @@ class PushNotifications {
         ),
         onDidReceiveNotificationResponse: _onLocalResponse,
       );
-      await _local
+      final android = _local
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin
-          >()
-          ?.createNotificationChannel(_channel);
+          >();
+      await android?.createNotificationChannel(_postsChannel);
+      await android?.createNotificationChannel(_setsChannel);
 
       await FirebaseMessaging.instance.requestPermission(
         alert: true,
@@ -166,41 +167,38 @@ class PushNotifications {
 
   Future<void> _showForeground(RemoteMessage message) async {
     final notification = message.notification;
-    final postId = int.tryParse(message.data['postId'] ?? '');
-    final notificationId = int.tryParse(message.data['notificationId'] ?? '');
-    if (notification == null || postId == null) {
+    final destination = _destinationFromData(message.data);
+    if (notification == null || destination == null) {
       return;
     }
 
+    final channel = destination is PendingSetLink
+        ? _setsChannel
+        : _postsChannel;
     await _local.show(
-      id: notificationId ?? postId,
+      id: destination.notificationId ?? _targetId(destination),
       title: notification.title,
       body: notification.body,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          _channel.id,
-          _channel.name,
-          channelDescription: _channel.description,
+          channel.id,
+          channel.name,
+          channelDescription: channel.description,
           importance: Importance.high,
           priority: Priority.high,
         ),
       ),
-      payload: _payload(postId, notificationId),
+      payload: _payload(destination),
     );
   }
 
   void _openFromMessage(RemoteMessage message) {
-    final postId = int.tryParse(message.data['postId'] ?? '');
-    if (postId == null) {
+    final destination = _destinationFromData(message.data);
+    if (destination == null) {
       return;
     }
 
-    onOpen(
-      PendingPostLink(
-        postId: postId,
-        notificationId: int.tryParse(message.data['notificationId'] ?? ''),
-      ),
-    );
+    onOpen(destination);
   }
 
   void _onLocalResponse(NotificationResponse response) {
@@ -209,28 +207,80 @@ class PushNotifications {
       return;
     }
 
-    final parts = payload.split('|');
-    final postId = int.tryParse(parts.first);
-    if (postId == null) {
+    final destination = _destinationFromPayload(payload);
+    if (destination == null) {
       return;
     }
 
-    onOpen(
-      PendingPostLink(
-        postId: postId,
-        notificationId: parts.length > 1 ? int.tryParse(parts[1]) : null,
-      ),
-    );
+    onOpen(destination);
   }
 
-  String _payload(int postId, int? notificationId) {
-    return '$postId|${notificationId ?? ''}';
+  AppDestination? _destinationFromData(Map<String, dynamic> data) {
+    final notificationId = int.tryParse('${data['notificationId'] ?? ''}');
+    final setId = int.tryParse('${data['setId'] ?? ''}');
+    if (setId != null) {
+      return PendingSetLink(setId: setId, notificationId: notificationId);
+    }
+
+    final postId = int.tryParse('${data['postId'] ?? ''}');
+    if (postId == null) {
+      return null;
+    }
+
+    return PendingPostLink(postId: postId, notificationId: notificationId);
+  }
+
+  AppDestination? _destinationFromPayload(String payload) {
+    if (payload.startsWith('set:')) {
+      return _linkFromParts(payload.substring(4), isSet: true);
+    }
+
+    final raw = payload.startsWith('post:') ? payload.substring(5) : payload;
+    return _linkFromParts(raw, isSet: false);
+  }
+
+  AppDestination? _linkFromParts(String raw, {required bool isSet}) {
+    final parts = raw.split('|');
+    final id = int.tryParse(parts.first);
+    if (id == null) {
+      return null;
+    }
+
+    final notificationId = parts.length > 1 ? int.tryParse(parts[1]) : null;
+    if (isSet) {
+      return PendingSetLink(setId: id, notificationId: notificationId);
+    }
+
+    return PendingPostLink(postId: id, notificationId: notificationId);
+  }
+
+  int _targetId(AppDestination destination) {
+    return switch (destination) {
+      PendingPostLink(:final postId) => postId,
+      PendingSetLink(:final setId) => setId,
+    };
+  }
+
+  String _payload(AppDestination destination) {
+    return switch (destination) {
+      PendingPostLink(:final postId, :final notificationId) =>
+        'post:$postId|${notificationId ?? ''}',
+      PendingSetLink(:final setId, :final notificationId) =>
+        'set:$setId|${notificationId ?? ''}',
+    };
   }
 }
 
-const AndroidNotificationChannel _channel = AndroidNotificationChannel(
+const AndroidNotificationChannel _postsChannel = AndroidNotificationChannel(
   'posts',
   'Posts',
   description: 'New posts and comments',
+  importance: Importance.high,
+);
+
+const AndroidNotificationChannel _setsChannel = AndroidNotificationChannel(
+  'sets',
+  'Sets',
+  description: 'New and updated set lists',
   importance: Importance.high,
 );
