@@ -11,6 +11,8 @@ use App\Filament\Resources\SetResource\Pages\ListSets;
 use App\Models\Set;
 use App\Models\Song;
 use BackedEnum;
+use Carbon\Exceptions\InvalidFormatException;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -25,6 +27,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Carbon;
 
 class SetResource extends Resource
 {
@@ -45,7 +48,18 @@ class SetResource extends Resource
                     ->label('Scheduled for')
                     ->required()
                     ->seconds(false)
-                    ->unique(ignoreRecord: true),
+                    ->unique(ignoreRecord: true)
+                    ->mutateStateForValidationUsing(function (mixed $state): mixed {
+                        if (! is_string($state) || trim($state) === '') {
+                            return $state;
+                        }
+
+                        try {
+                            return Carbon::parse($state)->format('Y-m-d H:i:s');
+                        } catch (InvalidFormatException) {
+                            return $state;
+                        }
+                    }),
                 Textarea::make(SetModelEnum::notes())
                     ->rows(3)
                     ->columnSpanFull(),
@@ -100,6 +114,7 @@ class SetResource extends Resource
             ])
             ->recordActions([
                 EditAction::make(),
+                static::getDuplicateAction(),
                 DeleteAction::make(),
             ])
             ->toolbarActions([
@@ -107,6 +122,16 @@ class SetResource extends Resource
                     DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    public static function getDuplicateAction(): Action
+    {
+        return Action::make('duplicate')
+            ->label('Duplicate')
+            ->icon(Heroicon::OutlinedDocumentDuplicate)
+            ->url(fn (Set $record): string => static::getUrl('create', [
+                CreateSet::DUPLICATE_QUERY_PARAMETER => $record->getKey(),
+            ]));
     }
 
     public static function getRelations(): array

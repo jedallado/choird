@@ -17,6 +17,7 @@ class EditSet extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            SetResource::getDuplicateAction(),
             DeleteAction::make(),
         ];
     }
